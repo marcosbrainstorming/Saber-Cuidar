@@ -1,0 +1,228 @@
+<?php
+// aluno/solicitar.php - Solicitação de Agendamento pelo Aluno (Saber & Cuidar)
+require_once '../config/database.php';
+require_once '../includes/verificar_sessao.php';
+
+// Segurança: Garante que apenas alunos acessem esta página
+verificarNivelAcesso('aluno');
+
+$aluno_id = $_SESSION['usuario_id'];
+$mensagem = "";
+$tipo_mensagem = "";
+
+// 1. BUSCAR OS SERVIÇOS ATIVOS NO BANCO (Ajustado para 'nome_servico')
+$servicos = [];
+try {
+    $stmt_servicos = $pdo->query("SELECT id, nome_servico, tempo_estimado FROM servicos ORDER BY nome_servico ASC");
+    $servicos = $stmt_servicos->fetchAll();
+} catch (PDOException $e) {
+    $mensagem = "Erro ao carregar procedimentos: " . $e->getMessage();
+    $tipo_mensagem = "danger";
+}
+
+// 2. PROCESSAR O ENVIO DO FORMULÁRIO PELO ALUNO
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $data_atendimento = $_POST['data_atendimento'] ?? '';
+    $horario_inicial  = $_POST['horario_inicial'] ?? '';
+    $cliente_nome     = trim($_POST['cliente_nome'] ?? '');
+    $cliente_fone     = trim($_POST['cliente_fone'] ?? '');
+    $servico_id       = $_POST['servico_id'] ?? '';
+    $previsao_termino = $_POST['previsao_termino'] ?? '';
+
+    if (!empty($data_atendimento) && !empty($horario_inicial) && !empty($cliente_nome) && !empty($servico_id) && !empty($previsao_termino)) {
+        try {
+            // Descobre o dia da semana em português baseado na data escolhida
+            $dias_semana = [
+                'Sunday' => 'Domingo', 'Monday' => 'Segunda', 'Tuesday' => 'Terça',
+                'Wednesday' => 'Quarta', 'Thursday' => 'Quinta', 'Friday' => 'Sexta', 'Saturday' => 'Sábado'
+            ];
+            $dia_ingles = date('l', strtotime($data_atendimento));
+            $dia_semana_pt = $dias_semana[$dia_ingles] ?? 'Segunda';
+
+            // Insere o agendamento com status 'pendente' (regra de aprovação do professor)
+            $stmt = $pdo->prepare("INSERT INTO agendamentos 
+                (data_agendamento, dia_semana, cliente_nome, cliente_fone, servico_id, aluno_id, horario_inicial, previsao_termino, status, criado_em) 
+                VALUES (:data, :dia, :cliente, :fone, :servico, :aluno, :inicio, :termino, 'pendente', NOW())");
+            
+            $stmt->execute([
+                ':data'     => $data_atendimento,
+                ':dia'      => $dia_semana_pt,
+                ':cliente'  => $cliente_nome,
+                ':fone'     => $cliente_fone,
+                ':servico'  => $servico_id,
+                ':aluno'    => $aluno_id, // Vincula ao próprio aluno logado
+                ':inicio'   => $horario_inicial,
+                ':termino'  => $previsao_termino
+            ]);
+
+            // Redireciona de volta para o histórico com mensagem de sucesso
+            header("Location: historico.php?sucesso=1");
+            exit();
+
+        } catch (PDOException $e) {
+            $mensagem = "❌ Erro ao enviar solicitação: " . $e->getMessage();
+            $tipo_mensagem = "danger";
+        }
+    } else {
+        $mensagem = "⚠️ Por favor, preencha todos os campos obrigatórios (*).";
+        $tipo_mensagem = "warning";
+    }
+}
+
+$titulo_pagina = "Solicitar Prática";
+require_once '../includes/header.php';
+?>
+
+<!-- Menu Superior -->
+<nav class="navbar navbar-expand-lg navbar-dark mb-4 shadow-sm" style="background-color: #1e293b; border-bottom: 3px solid #e2e8f0;">
+    <div class="container">
+        <span class="navbar-brand fw-bold">
+            <i class="bi bi-scissors text-warning me-2"></i>
+            <span class="text-warning">saber</span><span class="text-white">&</span><span class="text-light">cuidar</span>
+        </span>
+        <div class="ms-auto d-flex align-items-center gap-3">
+            <span class="text-white-50 small d-none d-sm-inline">
+                Aluno: <strong class="text-white"><?= htmlspecialchars($_SESSION['usuario_nome']); ?></strong>
+            </span>
+            <a class="btn btn-sm btn-outline-light px-3" href="historico.php">
+                <i class="bi bi-arrow-left me-1"></i> Voltar ao Histórico
+            </a>
+        </div>
+    </div>
+</nav>
+
+<div class="container my-4 flex-grow-1">
+    <div class="row justify-content-center">
+        <div class="col-md-8">
+            
+            <!-- Feedbacks do Sistema -->
+            <?php if (!empty($mensagem)): ?>
+                <div class="alert alert-<?= $tipo_mensagem; ?> alert-dismissible fade show mb-4 shadow-sm" role="alert">
+                    <?= $mensagem; ?>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            <?php endif; ?>
+
+            <!-- Card Formulário -->
+            <div class="card border-0 shadow-sm" style="border-radius: 10px;">
+                <div class="card-body p-4 p-md-5">
+                    <div class="mb-4">
+                        <h4 class="fw-bold mb-1" style="color: #1e293b;">
+                            <i class="bi bi-calendar-plus text-warning me-2"></i> Solicitar Novo Atendimento
+                        </h4>
+                        <p class="text-muted small m-0">Preencha os dados da sua cliente modelo para agendar uma prática. Sua solicitação será enviada para validação e aprovação do professor.</p>
+                    </div>
+
+                    <form action="solicitar.php" method="POST">
+                        <div class="row g-3">
+                            
+                            <!-- Data da Prática -->
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-bold text-secondary">Data do Atendimento *</label>
+                                <input type="date" name="data_atendimento" id="data_atendimento" class="form-control" required min="<?= date('Y-m-d'); ?>" style="border-radius: 6px;">
+                            </div>
+
+                            <!-- Horário de Início -->
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-bold text-secondary">Horário Inicial *</label>
+                                <input type="time" name="horario_inicial" id="horario_inicial" class="form-control" required style="border-radius: 6px;">
+                            </div>
+
+                            <!-- Nome do Cliente -->
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-secondary">Nome da Cliente Modelo *</label>
+                                <input type="text" name="cliente_nome" class="form-control" placeholder="Nome completo da pessoa que você vai atender" required autocomplete="off" style="border-radius: 6px;">
+                            </div>
+
+                            <!-- Telefone do Cliente -->
+                            <div class="col-12">
+                                <label class="form-label small fw-bold text-secondary">Telefone de Contato</label>
+                                <input type="text" name="cliente_fone" class="form-control" placeholder="Ex: (31) 99999-9999" autocomplete="off" style="border-radius: 6px;">
+                            </div>
+
+                            <!-- Seleção do Serviço -->
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-bold text-secondary">Serviço / Procedimento *</label>
+                                <select name="servico_id" id="servico_id" class="form-select" style="border-radius: 6px;" required>
+                                    <option value="">-- Selecione o Procedimento --</option>
+                                    <?php foreach ($servicos as $servico): 
+                                        $tempo_limpo = date('H:i', strtotime($servico['tempo_estimado']));
+                                    ?>
+                                        <option value="<?= $servico['id']; ?>" data-tempo="<?= $tempo_limpo; ?>">
+                                            <?= htmlspecialchars($servico['nome_servico']) . " (" . $tempo_limpo . "h)"; ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <!-- Previsão de Término (Calculada Automaticamente via JavaScript) -->
+                            <div class="col-sm-6">
+                                <label class="form-label small fw-bold text-secondary">Previsão de Término</label>
+                                <input type="text" name="previsao_termino" id="previsao_termino" class="form-control fw-bold bg-light" style="color: #c29d0b; border-radius: 6px;" readonly placeholder="Preenchimento automático">
+                            </div>
+                        </div>
+
+                        <hr class="my-4" style="opacity: 0.1;">
+
+                        <!-- Botões de Ação -->
+                        <div class="d-flex justify-content-end gap-2">
+                            <a href="historico.php" class="btn btn-outline-secondary px-4 py-2" style="border-radius: 6px; font-weight: 500;">
+                                Cancelar
+                            </a>
+                            <button type="submit" class="btn btn-warning text-dark px-4 py-2 fw-bold" style="background-color: #ffc107; border: none; border-radius: 6px;">
+                                <i class="bi bi-send-fill me-2"></i> Enviar Solicitação
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lógica Client-Side para Auto-cálculo da hora de término -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const selectServico = document.getElementById("servico_id");
+    const inputInicio = document.getElementById("horario_inicial");
+    const inputTermino = document.getElementById("previsao_termino");
+
+    function atualizarTermino() {
+        const opcaoSelecionada = selectServico.options[selectServico.selectedIndex];
+        const horarioInicio = inputInicio.value;
+
+        if (!opcaoSelecionada || !opcaoSelecionada.value || !horarioInicio) {
+            inputTermino.value = "";
+            return;
+        }
+
+        const tempoEstimado = opcaoSelecionada.getAttribute("data-tempo"); // Formato "HH:MM"
+        if (!tempoEstimado) return;
+
+        // Desmembrando horários
+        const [horasIni, minutosIni] = horarioInicio.split(":").map(Number);
+        const [horasDur, minutosDur] = tempoEstimado.split(":").map(Number);
+
+        // Somando os minutos e horas
+        let totalMinutos = minutosIni + minutosDur;
+        let totalHoras = horasIni + horasDur + Math.floor(totalMinutos / 60);
+        
+        totalMinutos = totalMinutos % 60;
+        totalHoras = totalHoras % 24; // Formato 24h
+
+        // Formatação com preenchimento à esquerda (zero à esquerda se < 10)
+        const strHoras = String(totalHoras).padStart(2, "0");
+        const strMinutos = String(totalMinutos).padStart(2, "0");
+
+        inputTermino.value = `${strHoras}:${strMinutos}`;
+    }
+
+    // Ouvidores de evento para atualizar dinamicamente
+    selectServico.addEventListener("change", atualizarTermino);
+    inputInicio.addEventListener("input", atualizarTermino);
+});
+</script>
+
+<?php 
+require_once '../includes/footer.php'; 
+?>
