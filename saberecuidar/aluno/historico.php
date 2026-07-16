@@ -1,9 +1,8 @@
 <?php
-// aluno/historico.php - Histórico de Práticas do Aluno (Saber & Cuidar)
+// aluno/historico.php - Histórico de Práticas do Aluno
 require_once '../config/database.php';
 require_once '../includes/verificar_sessao.php';
 
-// Segurança: Garante que apenas alunos acessem esta página
 verificarNivelAcesso('aluno');
 
 $aluno_id = $_SESSION['usuario_id'];
@@ -11,15 +10,15 @@ $mensagem_erro = "";
 $historico = [];
 
 try {
-    // Consulta otimizada trazendo o nome do serviço (nome_servico) e formatando o tempo
     $query = "SELECT 
                 a.id, 
                 a.data_agendamento, 
                 a.dia_semana, 
                 a.cliente_nome, 
                 a.horario_inicial, 
-                a.previsao_termino, 
                 a.status, 
+                a.relato_aluno,
+                a.devolutiva_professor,
                 s.nome_servico,
                 s.tempo_estimado
               FROM agendamentos a
@@ -31,7 +30,7 @@ try {
     $stmt->execute([':aluno_id' => $aluno_id]);
     $historico = $stmt->fetchAll();
 } catch (PDOException $e) {
-    $mensagem_erro = "Erro ao carregar histórico de práticas: " . $e->getMessage();
+    $mensagem_erro = "Erro ao carregar histórico: " . htmlspecialchars($e->getMessage());
 }
 
 $titulo_pagina = "Meu Histórico de Práticas";
@@ -49,7 +48,6 @@ require_once '../includes/header.php';
             <span class="text-white-50 small d-none d-sm-inline">
                 Aluno: <strong class="text-white"><?= htmlspecialchars($_SESSION['usuario_nome'] ?? 'Estudante'); ?></strong>
             </span>
-            <!-- Atalho Rápido na Navbar -->
             <a class="btn btn-sm btn-warning text-dark fw-bold px-3 d-none d-md-inline-block" href="solicitar.php">
                 <i class="bi bi-calendar-plus me-1"></i> Nova Prática
             </a>
@@ -61,31 +59,24 @@ require_once '../includes/header.php';
 </nav>
 
 <div class="container my-4 flex-grow-1">
-    
-    <!-- Cabeçalho com Alinhamento Flexbox e Botão de Solicitação -->
     <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
         <div>
             <h3 class="fw-bold m-0" style="color: #2c3e50;">
                 <i class="bi bi-journal-bookmark-fill text-warning me-2"></i> Meu Histórico de Práticas
             </h3>
-            <p class="text-muted small m-0">Acompanhe todos os seus atendimentos realizados, agendados ou concluídos no salão-escola.</p>
+            <p class="text-muted small m-0">Acompanhe todos os seus atendimentos realizados no salão-escola.</p>
         </div>
         <div>
-            <!-- Botão Principal de Acesso para Nova Solicitação -->
             <a href="solicitar.php" class="btn btn-warning text-dark fw-bold px-4 py-2 shadow-sm d-flex align-items-center justify-content-center" style="border-radius: 8px; font-size: 0.95rem;">
                 <i class="bi bi-calendar-plus-fill me-2"></i> Solicitar Novo Agendamento
             </a>
         </div>
     </div>
 
-    <!-- Feedback de Erro -->
     <?php if (!empty($mensagem_erro)): ?>
-        <div class="alert alert-danger shadow-sm mb-4" role="alert">
-            <i class="bi bi-exclamation-triangle-fill me-2"></i> <?= htmlspecialchars($mensagem_erro); ?>
-        </div>
+        <div class="alert alert-danger shadow-sm mb-4" role="alert"><?= $mensagem_erro; ?></div>
     <?php endif; ?>
 
-    <!-- Tabela / Lista de Histórico -->
     <div class="card border-0 shadow-sm" style="border-radius: 10px;">
         <div class="card-body p-4">
             <div class="table-responsive">
@@ -102,92 +93,33 @@ require_once '../includes/header.php';
                     </thead>
                     <tbody>
                         <?php if (empty($historico)): ?>
-                            <tr>
-                                <td colspan="6" class="text-center py-5 text-muted">
-                                    <i class="bi bi-calendar-x d-block mb-2 text-muted-light" style="font-size: 2.5rem;"></i>
-                                    Nenhuma prática ou atendimento registrado em seu nome até o momento.
-                                </td>
-                            </tr>
+                            <tr><td colspan="6" class="text-center py-5 text-muted">Nenhuma prática registrada.</td></tr>
                         <?php else: ?>
                             <?php foreach ($historico as $registro): 
-                                // Formata data para o padrão brasileiro de forma segura
-                                $data_formatada = !empty($registro['data_agendamento']) ? date('d/m/Y', strtotime($registro['data_agendamento'])) : 'N/A';
-                                $hora_inicio = !empty($registro['horario_inicial']) ? date('H:i', strtotime($registro['horario_inicial'])) : '00:00';
-                                $hora_termino = !empty($registro['previsao_termino']) ? date('H:i', strtotime($registro['previsao_termino'])) : '00:00';
-                                
-                                // Tratamento seguro para o tempo estimado de duração
-                                if (!empty($registro['tempo_estimado'])) {
-                                    // Se estiver no formato TIME (02:00:00), remove os segundos finais (:00)
-                                    if (preg_match('/^\d{2}:\d{2}:\d{2}$/', $registro['tempo_estimado'])) {
-                                        $duracao = substr($registro['tempo_estimado'], 0, 5);
-                                    } else {
-                                        $duracao = date('H:i', strtotime($registro['tempo_estimado']));
-                                    }
-                                } else {
-                                    $duracao = '--:--';
-                                }
-
-                                // Define a cor do Badge baseada no status
-                                $badge_class = "bg-secondary";
-                                $status_nome = ucfirst($registro['status'] ?? 'desconhecido');
-                                if ($registro['status'] === 'aprovado') {
-                                    $badge_class = "bg-primary-subtle text-primary border border-primary-subtle";
-                                    $status_nome = "Aprovado";
-                                } elseif ($registro['status'] === 'concluido') {
-                                    $badge_class = "bg-success-subtle text-success border border-success-subtle";
-                                    $status_nome = "Concluído";
-                                } elseif ($registro['status'] === 'cancelado') {
-                                    $badge_class = "bg-danger-subtle text-danger border border-danger-subtle";
-                                    $status_nome = "Cancelado";
-                                } elseif ($registro['status'] === 'pendente') {
-                                    $badge_class = "bg-warning-subtle text-warning border border-warning-subtle";
-                                    $status_nome = "Aguardando Aprovação";
-                                }
+                                $data = date('d/m/Y', strtotime($registro['data_agendamento']));
+                                $hora = date('H:i', strtotime($registro['horario_inicial']));
+                                $status_map = [
+                                    'aprovado' => ['class' => 'bg-primary-subtle text-primary', 'nome' => 'Aprovado'],
+                                    'concluido' => ['class' => 'bg-success-subtle text-success', 'nome' => 'Concluído'],
+                                    'cancelado' => ['class' => 'bg-danger-subtle text-danger', 'nome' => 'Cancelado'],
+                                    'pendente' => ['class' => 'bg-warning-subtle text-warning', 'nome' => 'Aguardando Aprovação']
+                                ];
+                                $s = $status_map[$registro['status']] ?? ['class' => 'bg-secondary', 'nome' => ucfirst($registro['status'])];
                             ?>
                                 <tr>
-                                    <!-- Data -->
-                                    <td>
-                                        <div class="fw-bold text-dark"><?= $data_formatada; ?></div>
-                                        <span class="text-muted small"><?= htmlspecialchars($registro['dia_semana'] ?? ''); ?></span>
-                                    </td>
-                                    
-                                    <!-- Procedimento -->
-                                    <td class="fw-bold text-dark">
-                                        <i class="bi bi-sparkles text-warning me-1"></i>
-                                        <?= htmlspecialchars($registro['nome_servico'] ?? 'Serviço Não Identificado'); ?>
-                                    </td>
-                                    
-                                    <!-- Cliente -->
-                                    <td>
-                                        <div class="d-flex align-items-center gap-2">
-                                            <?php 
-                                            $nome_cliente = $registro['cliente_nome'] ?? 'Cliente';
-                                            $inicial = strtoupper(mb_substr($nome_cliente, 0, 1, 'UTF-8'));
-                                            ?>
-                                            <div class="rounded-circle bg-light d-flex align-items-center justify-content-center text-secondary fw-bold" style="width: 28px; height: 28px; font-size: 0.8rem;">
-                                                <?= htmlspecialchars($inicial); ?>
-                                            </div>
-                                            <span><?= htmlspecialchars($nome_cliente); ?></span>
-                                        </div>
-                                    </td>
-                                    
-                                    <!-- Horário -->
-                                    <td class="text-center fw-semibold text-dark">
-                                        <?= $hora_inicio; ?> - <?= $hora_termino; ?>
-                                    </td>
-                                    
-                                    <!-- Duração -->
-                                    <td class="text-center">
-                                        <span class="badge bg-light text-dark border px-2 py-1.5" style="font-size: 0.8rem;">
-                                            <i class="bi bi-clock text-secondary me-1"></i> <?= $duracao; ?>h
-                                        </span>
-                                    </td>
-                                    
-                                    <!-- Status -->
+                                    <td><strong><?= $data; ?></strong><br><small class="text-muted"><?= htmlspecialchars($registro['dia_semana']); ?></small></td>
+                                    <td><?= htmlspecialchars($registro['nome_servico']); ?></td>
+                                    <td><?= htmlspecialchars($registro['cliente_nome']); ?></td>
+                                    <td class="text-center"><?= $hora; ?>h</td>
+                                    <td class="text-center"><?= htmlspecialchars(substr($registro['tempo_estimado'], 0, 5)); ?>h</td>
                                     <td class="text-end">
-                                        <span class="badge <?= $badge_class; ?> px-3 py-1.5 rounded-pill" style="font-size: 0.8rem; font-weight: 600;">
-                                            <?= $status_nome; ?>
-                                        </span>
+                                        <span class="badge <?= $s['class']; ?> rounded-pill mb-1"><?= $s['nome']; ?></span>
+                                        
+                                        <?php if ($registro['status'] === 'concluido' || $registro['status'] === 'aprovado'): ?>
+                                            <button type="button" class="btn btn-sm btn-outline-primary ms-2" data-bs-toggle="modal" data-bs-target="#modalRelato<?= $registro['id'] ?>">
+                                                <i class="bi bi-pencil-square"></i> Relato
+                                            </button>
+                                        <?php endif; ?>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -199,6 +131,31 @@ require_once '../includes/header.php';
     </div>
 </div>
 
-<?php 
-require_once '../includes/footer.php'; 
-?>
+<!-- Mova os modais para fora da tabela, aqui no final do arquivo -->
+<?php foreach ($historico as $registro): ?>
+    <div class="modal fade" id="modalRelato<?= $registro['id'] ?>" tabindex="-1">
+        <div class="modal-dialog">
+            <form class="modal-content" method="POST" action="salvar_relato.php">
+                <div class="modal-header">
+                    <h5 class="modal-title">Relato do Procedimento</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <input type="hidden" name="agendamento_id" value="<?= $registro['id'] ?>">
+                    <label class="fw-bold">Como foi o atendimento?</label>
+                    <textarea name="relato" class="form-control mb-3" rows="3"><?= htmlspecialchars($registro['relato_aluno'] ?? '') ?></textarea>
+                    
+                    <label class="fw-bold text-muted">Devolutiva do Professor:</label>
+                    <div class="bg-light p-2 rounded mt-1 border">
+                        <?= !empty($registro['devolutiva_professor']) ? nl2br(htmlspecialchars($registro['devolutiva_professor'])) : '<span class="text-muted">Aguardando avaliação...</span>' ?>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-warning">Salvar Relato</button>
+                </div>
+            </form>
+        </div>
+    </div>
+<?php endforeach; ?>
+
+<?php require_once '../includes/footer.php'; ?>

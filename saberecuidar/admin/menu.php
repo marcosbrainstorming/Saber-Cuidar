@@ -27,34 +27,22 @@ if (isset($_SESSION['usuario_nome'])) {
         <div class="collapse navbar-collapse" id="navAdmin">
             <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-1">
                 <li class="nav-item">
-                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'dashboard.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" 
-                       href="dashboard.php" style="<?= $pagina_atual == 'dashboard.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>">
-                        <i class="bi bi-grid-1x2-fill me-1"></i> Painel / Aprovações
-                    </a>
+                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'dashboard.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" href="dashboard.php" style="<?= $pagina_atual == 'dashboard.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>"><i class="bi bi-grid-1x2-fill me-1"></i> Painel / Aprovações</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'solicitar.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" 
-                       href="solicitar.php" style="<?= $pagina_atual == 'solicitar.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>">
-                        <i class="bi bi-calendar-plus me-1"></i> Novo Agendamento
-                    </a>
+                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'solicitar.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" href="solicitar.php" style="<?= $pagina_atual == 'solicitar.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>"><i class="bi bi-calendar-plus me-1"></i> Novo Agendamento</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'alunos.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" 
-                       href="alunos.php" style="<?= $pagina_atual == 'alunos.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>">
-                        <i class="bi bi-people-fill me-1"></i> Alunos
-                    </a>
+                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'alunos.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" href="alunos.php" style="<?= $pagina_atual == 'alunos.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>"><i class="bi bi-people-fill me-1"></i> Alunos</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'servicos.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" 
-                       href="servicos.php" style="<?= $pagina_atual == 'servicos.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>">
-                        <i class="bi bi-journal-check me-1"></i> Serviços
-                    </a>
+                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'turmas.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" href="turmas.php" style="<?= $pagina_atual == 'turmas.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>"><i class="bi bi-folder2-open me-1"></i> Turmas</a>
                 </li>
                 <li class="nav-item">
-                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'relatorios.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" 
-                       href="relatorios.php" style="<?= $pagina_atual == 'relatorios.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>">
-                        <i class="bi bi-bar-chart-line-fill me-1"></i> Relatórios
-                    </a>
+                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'servicos.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" href="servicos.php" style="<?= $pagina_atual == 'servicos.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>"><i class="bi bi-journal-check me-1"></i> Serviços</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link px-3 py-2 rounded <?= $pagina_atual == 'relatorios.php' ? 'active text-warning fw-semibold' : 'text-white-50' ?>" href="relatorios.php" style="<?= $pagina_atual == 'relatorios.php' ? 'background: rgba(255,193,7,0.1);' : '' ?>"><i class="bi bi-bar-chart-line-fill me-1"></i> Relatórios</a>
                 </li>
             </ul>
             
@@ -65,10 +53,7 @@ if (isset($_SESSION['usuario_nome'])) {
                     <span>Professora <strong class="text-white"><?= htmlspecialchars($nome_exibicao); ?></strong></span>
                 </div>
                 <hr class="d-lg-none text-white-50 w-100 my-2">
-                <a class="btn btn-sm btn-outline-danger px-3 py-1 text-white border-danger-subtle w-100 w-lg-auto" 
-                   href="../logout.php" 
-                   style="border-radius: 6px; font-weight: 500;"
-                   onclick="return confirm('Deseja realmente sair do painel administrativo?');">
+                <a class="btn btn-sm btn-outline-danger px-3 py-1 text-white border-danger-subtle w-100 w-lg-auto" href="../logout.php" style="border-radius: 6px; font-weight: 500;" onclick="return confirm('Deseja realmente sair do painel administrativo?');">
                     <i class="bi bi-box-arrow-right me-1"></i> Sair
                 </a>
             </div>

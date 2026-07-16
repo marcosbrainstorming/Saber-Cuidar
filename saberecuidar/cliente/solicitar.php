@@ -34,14 +34,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $data_agendamento = trim($_POST['data_agendamento'] ?? '');
     $horario = trim($_POST['horario'] ?? '');
     $aluno_id = !empty($_POST['aluno_id']) ? (int)$_POST['aluno_id'] : null;
+    $observacao = trim($_POST['observacoes'] ?? ''); // Captura a observação
 
     if (empty($servico_id) || empty($data_agendamento) || empty($horario)) {
         $erro = "Por favor, preencha todos os campos obrigatórios (*).";
     } else {
         try {
-            // Inserção atualizada para incluir o nome do cliente logado
-            $sql = "INSERT INTO agendamentos (data_agendamento, servico_id, aluno_id, horario_inicial, status, cliente_nome) 
-                    VALUES (:data, :servico_id, :aluno_id, :horario, 'Pendente', :cliente_nome)";
+            // SQL corrigido para incluir a coluna 'observacao'
+            $sql = "INSERT INTO agendamentos (data_agendamento, servico_id, aluno_id, horario_inicial, status, cliente_nome, observacao) 
+                    VALUES (:data, :servico_id, :aluno_id, :horario, 'Pendente', :cliente_nome, :obs)";
             
             $stmt = $pdo->prepare($sql);
             $stmt->execute([
@@ -49,7 +50,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ':servico_id'    => $servico_id,
                 ':aluno_id'      => $aluno_id,
                 ':horario'       => $horario,
-                ':cliente_nome'  => $_SESSION['usuario_nome'] // Gravando o nome da sessão
+                ':cliente_nome'  => $_SESSION['usuario_nome'],
+                ':obs'           => $observacao // Salvando a observação no banco
             ]);
 
             $sucesso = "Solicitação de atendimento enviada com sucesso! Aguarde a confirmação.";

@@ -10,23 +10,33 @@ $mensagem = "";
 $tipo_mensagem = "";
 
 // ==========================================================================
-// 1. LÓGICA DE AÇÃO: APROVAR, RECUSAR OU EXCLUIR AGENDAMENTOS INDIVIDUAIS
+// 1. LÓGICA DE AÇÃO: APROVAR, RECUSAR, EXCLUIR OU ATRIBUIR ALUNO
 // ==========================================================================
 if (isset($_GET['acao']) && isset($_GET['id'])) {
     $id_agendamento = (int)$_GET['id'];
     $acao = $_GET['acao'];
 
+    // --- AÇÃO: APROVAR (Agora exige aluno_id) ---
     if ($acao === 'aprovar') {
-        try {
-            $stmt = $pdo->prepare("UPDATE agendamentos SET status = 'aprovado' WHERE id = :id");
-            $stmt->execute([':id' => $id_agendamento]);
-            $mensagem = "✅ Agendamento aprovado com sucesso!";
-            $tipo_mensagem = "success";
-        } catch (PDOException $e) {
-            $mensagem = "Erro ao aprovar: " . $e->getMessage();
+        $aluno_id = $_POST['aluno_id'] ?? null;
+
+        if (empty($aluno_id)) {
+            $mensagem = "⚠️ Erro: Você deve selecionar um aluno antes de aprovar este agendamento.";
             $tipo_mensagem = "danger";
+        } else {
+            try {
+                $stmt = $pdo->prepare("UPDATE agendamentos SET status = 'aprovado', aluno_id = :aluno_id WHERE id = :id");
+                $stmt->execute([':aluno_id' => $aluno_id, ':id' => $id_agendamento]);
+                $mensagem = "✅ Agendamento aprovado e aluno vinculado com sucesso!";
+                $tipo_mensagem = "success";
+            } catch (PDOException $e) {
+                $mensagem = "Erro ao aprovar: " . $e->getMessage();
+                $tipo_mensagem = "danger";
+            }
         }
-    } elseif ($acao === 'recusar') {
+    } 
+    // --- AÇÃO: RECUSAR ---
+    elseif ($acao === 'recusar') {
         try {
             $stmt = $pdo->prepare("UPDATE agendamentos SET status = 'recusado' WHERE id = :id");
             $stmt->execute([':id' => $id_agendamento]);
@@ -36,7 +46,9 @@ if (isset($_GET['acao']) && isset($_GET['id'])) {
             $mensagem = "Erro ao recusar: " . $e->getMessage();
             $tipo_mensagem = "danger";
         }
-    } elseif ($acao === 'excluir_individual') {
+    } 
+    // --- AÇÃO: EXCLUIR ---
+    elseif ($acao === 'excluir_individual') {
         try {
             $stmt = $pdo->prepare("DELETE FROM agendamentos WHERE id = :id");
             $stmt->execute([':id' => $id_agendamento]);
@@ -50,7 +62,7 @@ if (isset($_GET['acao']) && isset($_GET['id'])) {
 }
 
 // ==========================================================================
-// 2. LÓGICA DE AÇÃO GLOBAL: RESETAR SISTEMA OU EXCLUIR TODOS OS AGENDAMENTOS
+// 2. LÓGICA DE AÇÃO GLOBAL: RESETAR SISTEMA OU EXCLUIR AGENDAMENTOS
 // ==========================================================================
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao_global'])) {
     $acao_global = $_POST['acao_global'];
@@ -58,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao_global'])) {
     if ($acao_global === 'limpar_agenda') {
         try {
             $pdo->exec("DELETE FROM agendamentos");
-            $mensagem = "🗑️ Histórico limpo! Todos os agendamentos foram excluídos permanentemente.";
+            $mensagem = "🗑️ Histórico limpo! Todos os agendamentos foram excluídos.";
             $tipo_mensagem = "success";
         } catch (PDOException $e) {
             $mensagem = "Erro ao limpar agenda: " . $e->getMessage();
@@ -68,7 +80,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao_global'])) {
         try {
             $pdo->exec("DELETE FROM agendamentos");
             $pdo->exec("DELETE FROM usuarios WHERE nivel = 'aluno'");
-            $mensagem = "🎓 Ciclo Encerrado! Todos os alunos e agendamentos foram removidos. O sistema está pronto para a nova turma!";
+            $mensagem = "🎓 Ciclo Encerrado! Todos os alunos e agendamentos foram removidos.";
             $tipo_mensagem = "success";
         } catch (PDOException $e) {
             $mensagem = "Erro ao resetar o ciclo: " . $e->getMessage();
@@ -78,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acao_global'])) {
 }
 
 // ==========================================================================
-// 3. BUSCAR DADOS DE EXIBIÇÃO (Horas, Pendentes, Próximos Atendimentos)
+// 3. BUSCAR DADOS DE EXIBIÇÃO
 // ==========================================================================
 $total_horas_semana = "00:00";
 try {
@@ -95,20 +107,26 @@ try {
 
 $pendentes = [];
 try {
-    $sql_pendentes = "SELECT a.*, u.nome as aluno_nome, s.nome_servico 
+    $sql_pendentes = "SELECT a.*, s.nome_servico 
                       FROM agendamentos a
-                      JOIN usuarios u ON a.aluno_id = u.id
                       JOIN servicos s ON a.servico_id = s.id
                       WHERE a.status = 'pendente'
                       ORDER BY a.data_agendamento ASC, a.horario_inicial ASC";
     $pendentes = $pdo->query($sql_pendentes)->fetchAll();
 } catch (PDOException $e) {}
 
+$lista_alunos = [];
+try {
+    $sql_alunos = "SELECT id, nome FROM usuarios WHERE nivel = 'aluno' ORDER BY nome ASC";
+    $lista_alunos = $pdo->query($sql_alunos)->fetchAll();
+} catch (PDOException $e) {}
+
 $agenda = [];
 try {
+    // Certificando que relato_aluno e devolutiva_professor sejam retornados para os Modais de Avaliação funcionar
     $sql_agenda = "SELECT a.*, u.nome as executante_nome, s.nome_servico 
                    FROM agendamentos a
-                   JOIN usuarios u ON a.aluno_id = u.id
+                   LEFT JOIN usuarios u ON a.aluno_id = u.id
                    JOIN servicos s ON a.servico_id = s.id
                    WHERE a.status = 'aprovado' AND a.data_agendamento >= CURDATE()
                    ORDER BY a.data_agendamento ASC, a.horario_inicial ASC 
@@ -122,15 +140,6 @@ include 'menu.php';
 ?>
 
 <div class="container my-4 flex-grow-1">
-    <!-- Feedback de Sucesso do Cadastro Externo -->
-    <?php if (isset($_GET['sucesso_agendamento'])): ?>
-        <div class="alert alert-success alert-dismissible fade show mb-4 shadow-sm" role="alert">
-            🚀 <strong>Sucesso!</strong> O agendamento foi registrado e aprovado automaticamente no sistema.
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    <?php endif; ?>
-
-    <!-- Feedback de Mensagens do Servidor -->
     <?php if (!empty($mensagem)): ?>
         <div class="alert alert-<?= $tipo_mensagem; ?> alert-dismissible fade show mb-4 shadow-sm" role="alert">
             <?= $mensagem; ?>
@@ -138,7 +147,6 @@ include 'menu.php';
         </div>
     <?php endif; ?>
 
-    <!-- Cabeçalho Principal & Cartão de Metas -->
     <div class="row g-4 mb-4 align-items-center">
         <div class="col-md-8">
             <h3 class="fw-bold m-0" style="color: #2c3e50;">Olá, <?= htmlspecialchars($_SESSION['usuario_nome']); ?>!</h3>
@@ -154,7 +162,7 @@ include 'menu.php';
         </div>
     </div>
 
-    <!-- Solicitações Aguardando Aprovação -->
+    <!-- Tabela de Pendentes com Formulário de Aprovação -->
     <div class="card border-0 shadow-sm mb-4" style="border-radius: 10px;">
         <div class="card-body p-4">
             <h5 class="fw-bold mb-3 text-dark d-flex align-items-center">
@@ -166,52 +174,39 @@ include 'menu.php';
             <hr class="mt-0 mb-3" style="opacity: 0.1;">
 
             <?php if (empty($pendentes)): ?>
-                <div class="text-center py-5 text-muted">
-                    <i class="bi bi-check2-circle text-success mb-3" style="font-size: 3rem; display: block;"></i>
-                    Não há nenhuma solicitação pendente. Tudo em dia!
-                </div>
+                <div class="text-center py-5 text-muted">Não há solicitações pendentes.</div>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle">
                         <thead class="table-light">
                             <tr>
-                                <th>Aluno</th>
-                                <th>Data / Horário do Atendimento</th>
-                                <th>Cliente Modelo</th>
+                                <th>Data / Horário</th>
+                                <th>Cliente</th>
                                 <th>Serviço</th>
-                                <th>Solicitado Em</th> 
-                                <th class="text-center">Ações</th>
+                                <th>Observação</th>
+                                <th>Atribuir Aluno e Aprovar</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($pendentes as $p): ?>
                                 <tr>
-                                    <td class="fw-bold text-dark">
-                                        <div class="d-flex align-items-center gap-2">
-                                            <div class="rounded-circle d-flex align-items-center justify-content-center bg-light text-secondary fw-bold" style="width: 28px; height: 28px; font-size: 0.75rem;">
-                                                <?= strtoupper(substr($p['aluno_nome'], 0, 2)); ?>
-                                            </div>
-                                            <span><?= htmlspecialchars($p['aluno_nome']); ?></span>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <span class="fw-semibold text-dark"><?= date('d/m/Y', strtotime($p['data_agendamento'])); ?></span> 
-                                        <span class="text-muted small">(<?= $p['dia_semana']; ?>)</span><br>
-                                        <small class="fw-semibold text-secondary"><?= date('H:i', strtotime($p['horario_inicial'])); ?>h às <?= date('H:i', strtotime($p['previsao_termino'])); ?>h</small>
-                                    </td>
+                                    <td><?= date('d/m/Y', strtotime($p['data_agendamento'])); ?><br><small><?= date('H:i', strtotime($p['horario_inicial'])); ?>h</small></td>
                                     <td><?= htmlspecialchars($p['cliente_nome']); ?></td>
+                                    <td><?= htmlspecialchars($p['nome_servico']); ?></td>
+                                    <td><?= !empty($p['observacao']) ? htmlspecialchars($p['observacao']) : '<small class="text-muted">---</small>'; ?></td>
                                     <td>
-                                        <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill px-3 py-1"><?= htmlspecialchars($p['nome_servico']); ?></span>
-                                    </td>
-                                    <td class="small text-muted">
-                                        <i class="bi bi-calendar2-check text-muted me-1"></i>
-                                        <?= date('d/m/Y \à\s H:i', strtotime($p['criado_em'])); ?>
-                                    </td>
-                                    <td class="text-center">
-                                        <div class="d-inline-flex gap-1">
-                                            <a href="dashboard.php?acao=aprovar&id=<?= $p['id']; ?>" class="btn btn-sm btn-success px-2 py-1" style="border-radius: 6px;"><i class="bi bi-check-lg"></i></a>
-                                            <a href="dashboard.php?acao=recusar&id=<?= $p['id']; ?>" class="btn btn-sm btn-warning px-2 py-1" style="border-radius: 6px;" onclick="return confirm('Recusar esta solicitação?');"><i class="bi bi-x-lg"></i></a>
-                                        </div>
+                                        <form action="dashboard.php?acao=aprovar&id=<?= $p['id']; ?>" method="POST" class="d-flex gap-2">
+                                            <select name="aluno_id" class="form-select form-select-sm" required style="width: 150px;">
+                                                <option value="">Selecione...</option>
+                                                <?php foreach ($lista_alunos as $aluno): 
+                                                    $selected = ($p['aluno_id'] == $aluno['id']) ? 'selected' : '';
+                                                ?>
+                                                    <option value="<?= $aluno['id']; ?>" <?= $selected; ?>><?= htmlspecialchars($aluno['nome']); ?></option>
+                                                <?php endforeach; ?>
+                                            </select>
+                                            <button type="submit" class="btn btn-sm btn-success"><i class="bi bi-check-lg"></i></button>
+                                            <a href="dashboard.php?acao=recusar&id=<?= $p['id']; ?>" class="btn btn-sm btn-warning"><i class="bi bi-x-lg"></i></a>
+                                        </form>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -222,19 +217,15 @@ include 'menu.php';
         </div>
     </div>
 
-    <!-- Próximos Atendimentos Confirmados -->
+    <!-- Tabela de Confirmados -->
     <div class="card border-0 shadow-sm mb-4" style="border-radius: 10px;">
         <div class="card-body p-4">
             <h5 class="fw-bold mb-3 text-dark d-flex align-items-center">
                 <i class="bi bi-calendar-check text-primary me-2"></i> Próximos Atendimentos Confirmados
             </h5>
             <hr class="mt-0 mb-3" style="opacity: 0.1;">
-
             <?php if (empty($agenda)): ?>
-                <div class="text-center py-5 text-muted">
-                    <i class="bi bi-calendar-x text-light mb-2" style="font-size: 3rem; display: block;"></i>
-                    Nenhum atendimento confirmado agendado para os próximos dias.
-                </div>
+                <div class="text-center py-5 text-muted">Nenhum atendimento confirmado.</div>
             <?php else: ?>
                 <div class="table-responsive">
                     <table class="table table-hover align-middle">
@@ -242,37 +233,33 @@ include 'menu.php';
                             <tr>
                                 <th>Data / Horário</th>
                                 <th>Responsável</th>
-                                <th>Cliente Modelo</th>
+                                <th>Cliente</th>
                                 <th>Serviço</th>
+                                <th class="text-center">Relato / Avaliação</th>
                                 <th class="text-center">Ações</th>
                             </tr>
                         </thead>
                         <tbody>
                             <?php foreach ($agenda as $ag): 
-                                $is_admin = ($ag['executante_nome'] === $_SESSION['usuario_nome']);
+                                $tem_relato = !empty($ag['relato_aluno']);
+                                $tem_devolutiva = !empty($ag['devolutiva_professor']);
                             ?>
                                 <tr>
-                                    <td>
-                                        <span class="fw-bold d-block text-dark"><?= date('d/m/Y', strtotime($ag['data_agendamento'])); ?></span>
-                                        <small class="text-muted"><?= date('H:i', strtotime($ag['horario_inicial'])); ?>h - <?= date('H:i', strtotime($ag['previsao_termino'])); ?>h</small>
-                                    </td>
-                                    <td>
-                                        <?php if ($is_admin): ?>
-                                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle rounded-pill px-2 py-1"><i class="bi bi-star-fill me-1"></i> Professora Káthia</span>
+                                    <td><?= date('d/m/Y', strtotime($ag['data_agendamento'])); ?><br><small><?= date('H:i', strtotime($ag['horario_inicial'])); ?>h</small></td>
+                                    <td><?= htmlspecialchars($ag['executante_nome'] ?? 'Sem aluno'); ?></td>
+                                    <td><?= htmlspecialchars($ag['cliente_nome']); ?></td>
+                                    <td><?= htmlspecialchars($ag['nome_servico']); ?></td>
+                                    <td class="text-center">
+                                        <?php if ($tem_relato): ?>
+                                            <button type="button" class="btn btn-sm <?= $tem_devolutiva ? 'btn-success' : 'btn-primary' ?>" data-bs-toggle="modal" data-bs-target="#modalAvaliacao<?= $ag['id'] ?>">
+                                                <i class="bi bi-chat-right-text-fill me-1"></i> <?= $tem_devolutiva ? 'Ver/Editar Feed' : 'Dar Feedback' ?>
+                                            </button>
                                         <?php else: ?>
-                                            <span class="text-secondary fw-semibold"><?= htmlspecialchars($ag['executante_nome']); ?></span>
+                                            <span class="badge bg-secondary-subtle text-secondary border">Aguardando relato</span>
                                         <?php endif; ?>
                                     </td>
-                                    <td><?= htmlspecialchars($ag['cliente_nome']); ?></td>
-                                    <td><span class="text-dark fw-medium"><?= htmlspecialchars($ag['nome_servico']); ?></span></td>
                                     <td class="text-center">
-                                        <a href="dashboard.php?acao=excluir_individual&id=<?= $ag['id']; ?>" 
-                                           class="btn btn-sm btn-outline-danger px-2 py-1" 
-                                           style="border-radius: 6px;"
-                                           title="Excluir Agendamento" 
-                                           onclick="return confirm('Deseja realmente remover permanentemente este agendamento confirmado da cliente <?= htmlspecialchars($ag['cliente_nome'], ENT_QUOTES); ?>?');">
-                                            <i class="bi bi-trash"></i>
-                                        </a>
+                                        <a href="dashboard.php?acao=excluir_individual&id=<?= $ag['id']; ?>" class="btn btn-sm btn-outline-danger" onclick="return confirm('Excluir?');"><i class="bi bi-trash"></i></a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>
@@ -283,50 +270,57 @@ include 'menu.php';
         </div>
     </div>
 
-    <!-- Ferramentas Administrativas e Fim de Ciclo -->
+    <!-- Ferramentas -->
     <div class="card border-0 shadow-sm border-start border-danger border-4 mb-5" style="border-radius: 8px;">
         <div class="card-body p-4">
-            <h5 class="fw-bold text-danger d-flex align-items-center mb-1">
-                <i class="bi bi-sliders me-2"></i> Ferramentas Administrativas e Fim de Ciclo
-            </h5>
-            <p class="text-muted small mb-3">Ações globais para controle das turmas e manutenção preventiva do banco de dados do salão-escola.</p>
-            <hr class="mt-0 mb-4" style="opacity: 0.1;">
-
+            <h5 class="fw-bold text-danger d-flex align-items-center mb-1"><i class="bi bi-sliders me-2"></i> Ferramentas Administrativas</h5>
             <div class="row g-3">
-                <!-- Limpar Histórico -->
                 <div class="col-md-6">
-                    <div class="p-3 border rounded bg-light" style="border-radius: 8px !important;">
-                        <h6 class="fw-bold text-dark mb-1">Limpar Histórico da Agenda</h6>
-                        <p class="text-muted small mb-3" style="font-size: 0.8rem; min-height: 38px;">Apaga todos os registros de agendamentos salvos. Ideal para limpar a planilha mantendo as contas de acesso dos alunos intactas.</p>
-                        
-                        <form action="dashboard.php" method="POST" onsubmit="return confirm('⚠️ ATENÇÃO CRÍTICA:\n\nVocê está prestes a EXCLUIR TODOS OS AGENDAMENTOS do sistema!\nEsta ação apagará todo o histórico e NÃO pode ser desfeita.\n\nDeseja continuar?');">
-                            <input type="hidden" name="acao_global" value="limpar_agenda">
-                            <button type="submit" class="btn btn-sm btn-outline-danger fw-bold w-100 py-2" style="border-radius: 6px;">
-                                <i class="bi bi-calendar-x-fill me-2"></i>Excluir Todos os Agendamentos
-                            </button>
-                        </form>
-                    </div>
+                    <form action="dashboard.php" method="POST" onsubmit="return confirm('Excluir todos os agendamentos?');">
+                        <input type="hidden" name="acao_global" value="limpar_agenda">
+                        <button type="submit" class="btn btn-outline-danger w-100">Excluir Todos os Agendamentos</button>
+                    </form>
                 </div>
-
-                <!-- Reset Ano Letivo -->
                 <div class="col-md-6">
-                    <div class="p-3 border rounded bg-light" style="border-radius: 8px !important;">
-                        <h6 class="fw-bold text-dark mb-1">Resetar Ano Letivo / Formatura</h6>
-                        <p class="text-muted small mb-3" style="font-size: 0.8rem; min-height: 38px;">Apaga de uma vez todos os agendamentos e remove as contas de todos os alunos formados. Preserva os serviços já cadastrados no salão.</p>
-                        
-                        <form action="dashboard.php" method="POST" onsubmit="return confirm('🚨 ALERTA MÁXIMO DE APAGÃO:\n\nEsta ação vai remover TODOS OS ALUNOS matriculados e zerar toda a agenda do sistema de uma vez só.\nUse apenas na formatura da turma!\n\nConfirma o reset total para o próximo semestre?');">
-                            <input type="hidden" name="acao_global" value="reset_total">
-                            <button type="submit" class="btn btn-sm btn-danger fw-bold w-100 py-2" style="background-color: #dc3545; border-radius: 6px;">
-                                <i class="bi bi-mortarboard-fill me-2"></i>Zerar Dados da Turma (Reset Total)
-                            </button>
-                        </form>
-                    </div>
+                    <form action="dashboard.php" method="POST" onsubmit="return confirm('Zerar todos os dados?');">
+                        <input type="hidden" name="acao_global" value="reset_total">
+                        <button type="submit" class="btn btn-danger w-100">Zerar Dados da Turma</button>
+                    </form>
                 </div>
             </div>
         </div>
     </div>
 </div>
 
-<?php 
-require_once '../includes/footer.php'; 
-?>
+<!-- Modais de Avaliação para o Professor responder aos Relatos dos Alunos -->
+<?php foreach ($agenda as $ag): ?>
+    <?php if (!empty($ag['relato_aluno'])): ?>
+        <div class="modal fade" id="modalAvaliacao<?= $ag['id'] ?>" tabindex="-1" aria-labelledby="labelModal<?= $ag['id'] ?>" aria-hidden="true">
+            <div class="modal-dialog">
+                <form class="modal-content" method="POST" action="salvar_devolutiva.php">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="labelModal<?= $ag['id'] ?>">Avaliação do Procedimento</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <input type="hidden" name="agendamento_id" value="<?= $ag['id'] ?>">
+                        
+                        <p class="fw-bold mb-1 text-secondary">Relato do Aluno (<?= htmlspecialchars($ag['executante_nome'] ?? 'Estudante') ?>):</p>
+                        <div class="bg-light p-3 mb-3 border rounded text-dark" style="font-size: 0.95rem;">
+                            <?= nl2br(htmlspecialchars($ag['relato_aluno'])) ?>
+                        </div>
+                        
+                        <label class="fw-bold mb-2">Sua Devolutiva / Feedback:</label>
+                        <textarea name="devolutiva" class="form-control" rows="4" placeholder="Escreva a avaliação técnica aqui..." required><?= htmlspecialchars($ag['devolutiva_professor'] ?? '') ?></textarea>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Fechar</button>
+                        <button type="submit" class="btn btn-success"><i class="bi bi-save2 me-1"></i> Salvar Avaliação</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    <?php endif; ?>
+<?php endforeach; ?>
+
+<?php require_once '../includes/footer.php'; ?>
