@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Tempo de geração: 16/07/2026 às 22:31
+-- Tempo de geração: 17/07/2026 às 02:11
 -- Versão do servidor: 10.4.32-MariaDB
 -- Versão do PHP: 8.2.12
 
@@ -45,14 +45,6 @@ CREATE TABLE `agendamentos` (
   `relato_aluno` text DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Despejando dados para a tabela `agendamentos`
---
-
-INSERT INTO `agendamentos` (`id`, `data_agendamento`, `dia_semana`, `cliente_nome`, `cliente_fone`, `servico_id`, `aluno_id`, `horario_inicial`, `previsao_termino`, `status`, `criado_em`, `observacao`, `descricao_aluno`, `devolutiva_professor`, `relato_aluno`) VALUES
-(15, '2026-07-21', '', 'João', NULL, 5, 7, '17:47:00', '00:00:00', 'aprovado', '2026-07-16 19:47:09', 'Tomare que funcione', NULL, NULL, NULL),
-(17, '2026-07-29', 'Quarta', 'caixa de som', '51984561648', 5, 7, '20:12:00', '21:12:00', 'aprovado', '2026-07-16 20:12:12', NULL, NULL, 'muito bão ', 'Foi Bão D+ atender esse cliente ');
-
 -- --------------------------------------------------------
 
 --
@@ -80,13 +72,6 @@ CREATE TABLE `servicos` (
   `criado_em` timestamp NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
---
--- Despejando dados para a tabela `servicos`
---
-
-INSERT INTO `servicos` (`id`, `nome_servico`, `tempo_estimado`, `criado_em`) VALUES
-(5, 'Limpeza de Pele', '01:00:00', '2026-07-15 20:01:54');
-
 -- --------------------------------------------------------
 
 --
@@ -104,8 +89,7 @@ CREATE TABLE `turmas` (
 --
 
 INSERT INTO `turmas` (`id`, `nome_turma`, `data_criacao`) VALUES
-(1, '013.2025.0094', '2026-07-16 19:39:30'),
-(2, '013.2026.0028', '2026-07-16 19:39:36');
+(3, '013.2024.0015', '2026-07-17 00:04:25');
 
 -- --------------------------------------------------------
 
@@ -129,10 +113,10 @@ CREATE TABLE `usuarios` (
 --
 
 INSERT INTO `usuarios` (`id`, `nome`, `email`, `telefone`, `senha`, `nivel`, `criado_em`, `turma_id`) VALUES
-(1, 'Milena ', 'milena@saberecuidar.com', NULL, '123', 'admin', '2026-07-15 17:19:13', NULL),
+(1, 'Milena ', 'milena@saberecuidar.com', NULL, 'milena@123', 'admin', '2026-07-15 17:19:13', NULL),
 (4, 'João', 'joaocliente@gmail.com', '(33) 99999-9999', '123456', 'cliente', '2026-07-15 17:40:16', NULL),
-(7, 'marlon', 'marlon@saberecuidar.com', NULL, '123', 'aluno', '2026-07-16 19:46:24', 1),
-(8, 'Aluno teste', 'teste@saberecuidar.com', NULL, '123', 'aluno', '2026-07-16 20:27:40', 2);
+(10, 'Marcela', 'marcela@saberecuidar.com', NULL, 'marcela@123', 'admin', '2026-07-17 00:09:54', NULL),
+(11, 'Ingrid', 'Ingrid@saberecuidar.com', NULL, 'ingrid@123', 'admin', '2026-07-17 00:09:54', NULL);
 
 --
 -- Índices para tabelas despejadas
@@ -181,7 +165,7 @@ ALTER TABLE `usuarios`
 -- AUTO_INCREMENT de tabela `agendamentos`
 --
 ALTER TABLE `agendamentos`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=18;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=20;
 
 --
 -- AUTO_INCREMENT de tabela `feedbacks`
@@ -199,13 +183,13 @@ ALTER TABLE `servicos`
 -- AUTO_INCREMENT de tabela `turmas`
 --
 ALTER TABLE `turmas`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=3;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
 
 --
 -- AUTO_INCREMENT de tabela `usuarios`
 --
 ALTER TABLE `usuarios`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
+  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
 -- Restrições para tabelas despejadas
